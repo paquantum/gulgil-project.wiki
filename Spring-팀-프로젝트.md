@@ -1,6 +1,6 @@
 # 회원 관리 API
 
-### 1. Controller
+## 1. Controller
 
 ```
 import ....
@@ -81,9 +81,9 @@ public class MemberController {
 }
 ```
 
-### 2. Service
+## 2. Service
 ```
-import java.util.stream.Collectors;
+import ...
 
 @Service
 @RequiredArgsConstructor
@@ -182,3 +182,159 @@ public class MemberService {
     }
 }
 ```
+
+## 3. Repository(JPA 사용)
+```
+import ...
+
+public interface MemberRepository extends JpaRepository<Member, Long> {
+    Optional<Member> findByEmail(String email);
+
+}
+```
+
+## 4. 회원 도메인
+```
+import ...
+
+@Entity
+@Getter
+@Setter
+@NoArgsConstructor
+public class Member extends Auditable {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "MEMBER_ID")
+    private Long memberId;
+
+    @Column(name = "EMAIL", nullable = false, unique = true)
+    private String email;
+
+    @Column(name = "PASSWORD")
+    private String password;
+
+    @Column(name = "NICKNAME")
+    private String nickname;
+
+    @Column(name = "ABOUT")
+    private String about;
+
+    @Column(name = "MEMBER_IMG")
+    private String img;
+
+    @Column(name = "POINT")
+    private int point;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    private List<String> roles = new ArrayList<>();
+
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "member", cascade = CascadeType.REMOVE)
+    private List<ReviewLike> likes = new ArrayList<>();
+
+    public void mappingMemberLike(ReviewLike like) {
+        this.likes.add(like);
+    }
+
+    @OneToMany(fetch = FetchType.LAZY, mappedBy = "member", cascade = CascadeType.REMOVE)
+    private List<Review> reviews = new ArrayList<>();
+
+    public Member(String email) {
+        this.email = email;
+    }
+
+    public void updateMemberPoint(Review review){
+        this.point += review.getPoint();
+    }
+
+    public void discountReviewPoint(Review review) {
+        this.point -= review.getPoint();
+    }
+}
+```
+
+## 5. DTO(Data Transfer Object)
+### 5-1. MemberDto
+```
+import ...
+
+public class MemberDto {
+    @Getter
+    @AllArgsConstructor
+    public static class Post {
+        @Email
+        @NotBlank
+        private String email;
+
+        @NotBlank(message = "비밀번호를 입력해 주세요.")
+        private String password;
+
+        @NotBlank
+        private String nickname;
+    }
+
+    @Getter
+    @Setter
+    @AllArgsConstructor
+    public static class Patch {
+        private Long memberId;
+        private String nickname;
+        private String about;
+        private String img;
+        private int point;
+    }
+
+    @Getter
+    @AllArgsConstructor
+    public static class Response {
+        private Long memberId;
+        private String email;
+        private String nickname;
+        private String about;
+        private int point;
+        private String img;
+        private LocalDateTime createdAt;
+        private LocalDateTime modifiedAt;
+    }
+
+    @AllArgsConstructor
+    @Getter
+    @Setter
+    public static class MyPageResponse {
+        private Long memberId;
+        private String email;
+        private String nickname;
+        private String about;
+        private String img;
+        private int bookCount;
+        private List<BookToMemberResponse> bookList;
+        private int reviewCount;
+        private List<ReviewToMemberResponse> reviewList;
+        private LocalDateTime createdAt;
+        private LocalDateTime modifiedAt;
+    }
+}
+```
+
+### 5-2. MemberInfoResponseDto
+```
+import ...
+
+@AllArgsConstructor
+@Getter
+public class MemberInfoResponseDto<T> {
+    private T member;
+    private List<T> reviewList;
+    private PageInfo pageInfo;
+
+    public MemberInfoResponseDto(T member, List<T> reviewList, Page page) {
+        this.member = member;
+        this.reviewList = reviewList;
+        this.pageInfo = new PageInfo(page.getNumber() + 1,
+                page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+}
+```
+
+---
+
+# 공통 처리 부분
